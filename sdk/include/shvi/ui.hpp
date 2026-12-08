@@ -77,6 +77,28 @@ inline constexpr std::uint16_t kAdvance[3][95] = {
     {207,246,371,445,432,652,639,220,278,278,342,532,204,304,204,333,432,432,432,432,432,432,432,432,432,432,204,204,532,532,532,329,717,529,482,469,554,400,391,535,576,238,335,488,384,720,594,570,462,570,491,421,441,544,501,756,493,456,456,278,328,278,532,312,236,405,466,361,465,407,288,465,453,214,214,420,214,689,455,460,466,465,299,331,293,455,407,599,415,405,360,278,245,278,532},
     {269,271,378,624,577,687,652,178,339,339,430,528,227,479,227,378,552,333,517,529,569,544,513,503,562,513,227,227,424,459,429,432,890,647,646,619,656,598,559,646,679,275,505,642,573,779,700,646,623,657,652,616,481,655,587,847,567,503,544,294,378,294,503,436,294,532,544,498,539,536,317,539,559,251,268,529,290,856,559,545,544,539,427,519,326,556,500,773,517,483,495,360,275,360,514},
 };
+
+// UTF-8 codepoint at s[i]; *len gets its byte length (invalid input consumes one byte).
+inline std::uint32_t Codepoint(const std::string& s, std::size_t i, std::size_t* len) {
+    const unsigned char c = static_cast<unsigned char>(s[i]);
+    const unsigned char c1 = i + 1 < s.size() ? static_cast<unsigned char>(s[i + 1]) : 0;
+    const unsigned char c2 = i + 2 < s.size() ? static_cast<unsigned char>(s[i + 2]) : 0;
+    const unsigned char c3 = i + 3 < s.size() ? static_cast<unsigned char>(s[i + 3]) : 0;
+    std::uint32_t cp = c;
+    std::size_t n = 1;
+    if (c >= 0xF0 && (c1 & 0xC0) == 0x80 && (c2 & 0xC0) == 0x80 && (c3 & 0xC0) == 0x80) {
+        cp = ((c & 0x07u) << 18) | ((c1 & 0x3Fu) << 12) | ((c2 & 0x3Fu) << 6) | (c3 & 0x3Fu);
+        n = 4;
+    } else if (c >= 0xE0 && (c1 & 0xC0) == 0x80 && (c2 & 0xC0) == 0x80) {
+        cp = ((c & 0x0Fu) << 12) | ((c1 & 0x3Fu) << 6) | (c2 & 0x3Fu);
+        n = 3;
+    } else if (c >= 0xC0 && (c1 & 0xC0) == 0x80) {
+        cp = ((c & 0x1Fu) << 6) | (c1 & 0x3Fu);
+        n = 2;
+    }
+    if (len) *len = n;
+    return cp;
+}
 }  // namespace detail
 
 struct Style {
@@ -90,7 +112,7 @@ struct Style {
     // How the backend sizes text and the screen's shape, for fitting labels: a line of `scale` is
     // scale * textHeight of the screen height tall (the overlay's kTextScale), and `aspect` is width / height.
     float textHeight = 0.06f, aspect = 16.0f / 9.0f;
-    std::string rootCaption = "MAIN MENU";  // the sub-header on the root page (deeper pages show the path)
+    std::string rootCaption = "主菜单";  // the sub-header on the root page (deeper pages show the path)
     Color accent{236, 72, 153, 255};
     Color header{14, 14, 20, 240}, sub{0, 0, 0, 225}, background{8, 8, 12, 200}, highlight{236, 72, 153, 235};
     Color section{0, 0, 0, 215}, footer{0, 0, 0, 230}, scrollTrack{255, 255, 255, 28};
@@ -103,9 +125,13 @@ struct Style {
 inline float TextWidth(const std::string& s, float scale, int face, const Style& st) {
     const auto& adv = detail::kAdvance[face >= 0 && face <= 2 ? face : 0];
     std::uint32_t sum = 0;
-    for (unsigned char ch : s) {
-        if (ch >= 32 && ch <= 126) sum += adv[ch - 32];
-        else if (ch >= 0xC0 || ch < 0x80) sum += 450;  // a UTF-8 lead byte or control: about one glyph
+    for (std::size_t i = 0; i < s.size();) {
+        std::size_t len = 1;
+        const std::uint32_t cp = detail::Codepoint(s, i, &len);
+        i += len;
+        if (cp >= 32 && cp <= 126) sum += adv[cp - 32];
+        else if (cp >= 0x2E80) sum += 1000;  // CJK ideograph / full-width form: one em wide
+        else if (cp >= 0xC0) sum += 450;
     }
     return static_cast<float>(sum) / 1000.0f * scale * st.textHeight / st.aspect;
 }
@@ -256,7 +282,7 @@ inline std::string ValueText(const Item& i, bool selected = false) {
     char buf[64];
     std::string v;
     switch (i.kind) {
-    case Item::Toggle: return i.flag && *i.flag ? "ON" : "OFF";
+    case Item::Toggle: return i.flag && *i.flag ? "开" : "关";
     case Item::Int:
         std::snprintf(buf, sizeof(buf), "%d", i.ival ? *i.ival : 0);
         v = buf;
@@ -486,10 +512,10 @@ public:
             hint = it.hint;
             if (hint.empty()) {
                 switch (it.kind) {
-                case Item::Toggle: hint = "Enter  switch on / off"; break;
-                case Item::Int: case Item::Float: case Item::Choice: hint = "Left / Right  change"; break;
-                case Item::Submenu: hint = "Enter  open      Backspace  back"; break;
-                case Item::Button: hint = "Enter  run"; break;
+                case Item::Toggle: hint = "回车  切换开关"; break;
+                case Item::Int: case Item::Float: case Item::Choice: hint = "左 / 右  调整"; break;
+                case Item::Submenu: hint = "回车  进入      退格  返回"; break;
+                case Item::Button: hint = "回车  执行"; break;
                 default: break;
                 }
             }

@@ -378,6 +378,29 @@ bool BuildOffscreen(Chain& c) {
 // Menu faces from the system font folder: Segoe UI, Segoe UI Bold, Bahnschrift (a narrow display face for
 // titles). A missing file falls back to the built-in vector font, so text always draws. The SDK's
 // ui::TextWidth uses these faces' advance widths to fit labels into a panel.
+// Merges a CJK system face into `font` so Chinese menu labels have glyphs. The three menu faces are
+// Latin-only (Segoe UI / Bahnschrift); the merge adds the common simplified-Chinese set (~2500 glyphs).
+void MergeCjk(ImGuiIO& io, ImFont* font, const std::string& fonts) {
+    if (!font) return;
+    static const char* const kCjk[] = {"msyh.ttc", "msyhbd.ttc", "msyhl.ttc", "simhei.ttf", "Deng.ttf", "simsun.ttc"};
+    for (const char* name : kCjk) {
+        const std::string path = fonts + name;
+        if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+        ImFontConfig cfg;
+        cfg.MergeMode = true;
+        cfg.DstFont = font;
+        cfg.FontNo = 0;
+        cfg.OversampleH = 1;
+        // 1.92+ dynamic atlas: the backend sets ImGuiBackendFlags_RendererHasTextures, so glyphs load
+        // on demand for whatever text we draw. No explicit glyph range list is needed.
+        if (io.Fonts->AddFontFromFileTTF(path.c_str(), 0.0f, &cfg, nullptr)) {
+            SHVI_LOG("overlay: CJK face %s merged into the menu font", name);
+            return;
+        }
+    }
+    SHVI_LOG("overlay: no CJK system font found; Chinese labels will have no glyphs");
+}
+
 void LoadFonts(Chain& c, ImGuiIO& io) {
     char dir[MAX_PATH] = {};
     UINT n = GetWindowsDirectoryA(dir, MAX_PATH);
@@ -389,6 +412,7 @@ void LoadFonts(Chain& c, ImGuiIO& io) {
         ImFontConfig cfg;
         cfg.OversampleH = 2;
         c.fonts[i] = io.Fonts->AddFontFromFileTTF(path.c_str(), 0.0f, &cfg);
+        if (c.fonts[i]) MergeCjk(io, c.fonts[i], fonts);
     }
     if (!c.fonts[draw::kFontRegular]) c.fonts[draw::kFontRegular] = io.Fonts->AddFontDefaultVector();
     SHVI_LOG("overlay: fonts %s / %s / %s", c.fonts[0] ? "regular" : "-", c.fonts[1] ? "bold" : "-", c.fonts[2] ? "display" : "-");
