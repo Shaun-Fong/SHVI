@@ -130,6 +130,8 @@ shvi_add_mod(menu_demo SOURCES samples/menu_demo/menu_demo.cpp NO_INSTALL)
 shvi_add_mod(script_tasks SOURCES samples/script_tasks/script_tasks.cpp NO_INSTALL)
 # The trainer: mod-menu logic on the generated NativeDB wrappers (sdk/include/shvi/natives_full.hpp).
 shvi_add_mod(trainer SOURCES samples/trainer/trainer_main.cpp NO_INSTALL)
+# Unified cheat menu: one menu (F4) with player and vehicle submenus.
+shvi_add_mod(cheats SOURCES samples/cheats/cheats.cpp NO_INSTALL)
 
 # ---------------------------------------------------------------- portable engine (sim, PS5 runtime)
 include(cmake/engine.cmake)
