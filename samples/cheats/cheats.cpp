@@ -579,8 +579,10 @@ void StepCamera() {
     CameraState& cam = g.camera;
     if (cam.noShake) A::STOP_GAMEPLAY_CAM_SHAKING(true);
 
-    // 关闭镜头后的补发解冻。重新开镜头时不跑，免得把刚冻结的角色又解了。
+    // 关闭镜头后的收尾：重新声明不渲染脚本相机并补发解冻。
+    // 有的会话里关掉渲染/冻结后游戏没立刻把控制还给角色，连续几秒重申一次最稳。
     if (cam.unfreezeFrames > 0 && !cam.on && !cam.follow) {
+        A::RENDER_SCRIPT_CAMS(false, false, 0, true, false, 0);
         if (Alive(cam.unfreezeRef)) A::FREEZE_ENTITY_POSITION(cam.unfreezeRef, g.player.frozen);
         const shvi_entity_ref ped = Ped();
         if (Alive(ped)) A::FREEZE_ENTITY_POSITION(ped, g.player.frozen);
