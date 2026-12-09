@@ -133,6 +133,9 @@ shvi_add_mod(trainer SOURCES samples/trainer/trainer_main.cpp NO_INSTALL)
 # Unified cheat menu: one menu (F4) with player and vehicle submenus.
 shvi_add_mod(cheats SOURCES samples/cheats/cheats.cpp NO_INSTALL)
 
+# Starts the core from larp's own mods\ injection point (no proxy DLL needed).
+shvi_add_mod(larp_bootstrap SOURCES samples/larp_bootstrap/larp_bootstrap.cpp NO_INSTALL)
+
 # ---------------------------------------------------------------- portable engine (sim, PS5 runtime)
 include(cmake/engine.cmake)
 
